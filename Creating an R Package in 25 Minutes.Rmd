@@ -1,0 +1,316 @@
+---
+title: "Creating an R Package in 25 Minutes"
+subtitle: "R-Club - January 30, 2026"
+author: "Aubrey DuBois"
+output: 
+  html_document:
+    theme: flatly
+    toc: true
+    toc_float: true
+---
+
+## Why Create an R Package?
+
+<details open>
+
+<summary>Expand</summary>
+
+-   Enables better coding practices, stops the copypasta from project to project
+-   Simplifies and standardizes documentation
+-   Better reproducibility and collaboration, portable functions and data across users and computers
+-   Learning is fun!
+
+</details>
+
+## Basic Structure of a Package
+
+<details open>
+
+<summary>Expand</summary>
+
+Main Components:
+
+-   `**DESCRIPTION**` contains metadata such as package dependencies and licenses
+-   `**NAMESPACE**` lists functions exported by the package and imported from other packages
+-   "**R/**" folder of .R files containing your code
+-   "**man/**" folder containing code documentation and tutorials
+
+Other common package and package project components:
+
+-   LICENSE, README, .yml files
+-   vignettes, tests, data, src, inst folders
+-   .gitignore, .Rbuildignore, .Rproj files (in the package project but not the final package build)
+
+![](images/main.png){width="383"}
+
+</details>
+
+## Getting Started
+
+<details open>
+
+<summary>Expand</summary>
+
+Packages we will use:
+
+-   `{usethis}` to handle most of the package setup and skeleton structure
+
+-   `{devtools}` to run checks on the package, handle roxygen-style documentation, and install the completed package
+
+Other helpful packages for package development:
+
+-   `{testthat}` and `{covr}` for unit testing and test coverage
+
+-   `{pkgdown}` for building a package website
+
+</details>
+
+<details open>
+
+<summary>Today's Use Case</summary>
+
+**Today we are going to create a package containing just a [single function]{.underline}** that will be used to solve the problem below.
+
+We have this dataset containing both messy business IDs and messy business names:
+
+```{r, sample-data, include=FALSE}
+
+sample_data <- as.data.frame(list(
+   id = c("123"," 0 123","00-123","0123","000456789","``3456","3456"),
+   name = c(
+   "ABC Incorporated","AlphaBravoCharlie Inc.","abc inc","AlfaBravoCharlie Incorp",
+   "DEF Company","ghi services","ghi sercives")
+   ), stringsAsFactors = FALSE)
+
+
+```
+
+```{r show-data-set, echo=FALSE}
+
+sample_data
+
+```
+
+We want to standardize the `id` variable to match the ID structure used in our main data repository so that we can easily join and aggregate the data.
+
+</details>
+
+## Step 1: Create General Package Structure
+
+Let's run the following code in the console of the IDE to create a package called `{DemoPack}` that we will store in my Documents folder.
+
+```{r, create-package, eval=FALSE}
+
+usethis::create_package("~/Documents/DemoPack")
+
+```
+
+`usethis::create_package()` makes a new project directory for your package, opens the project in a new R session, and creates the general project structure we saw earlier.
+
+As it runs, it will print out information describing what it is doing.
+
+After it finishes running, we will switch over to the new R session it has opened up for the package project and take a look at everything it created and set up for us. In keeping this presentation on time, we won't go through these in great detail but for now just know we fill out the `DESCRIPTION` template file manually (skipping this for today's presentation) and `NAMESPACE` will auto-populate based on functions we run as we are creating the package.
+
+
+### Step 1a: Edit your `DESCRIPTION` file
+
+We won't go over this today but it is definitely something you will want to do when creating your own.
+
+
+### Step 1b: Apply a License to the Package
+
+Next, we are going to apply a license to our package so other potential users know how the package can be used. If you're creating a package for your own internal use, this part might not be necessary but it's good practice!
+
+We will be using the MIT license for this demo, read more about package licenses in the [Licensing subsection](https://r-pkgs.org/license.html) of Package metadata in [R Packages (2e)](https://r-pkgs.org/) by Hadley Wickham and Jennifer Bryan.
+
+We will apply the MIT license to our package by running the following in the console of our DemoPack project R session.
+
+```{r, apply-license, eval=FALSE}
+
+usethis::use_mit_license()
+
+```
+
+Read the console printout to see what this does. It creates necessary License files for us and updates `DESCRIPTION` to contain our package license information.
+
+## Step 2: Create a Function
+
+To create the function for our package, we will type the following into the console of our DemoPack project R session.
+
+`usethis::use_r()` will create a .R file in the "R/" folder of your package, using the string input. The [R Packages (2e)](https://r-pkgs.org/) book has a great section on best practices for [organizing functions in R package](https://r-pkgs.org/code.html#sec-code-organising). For this example, the only code we will include within this .R file is the `standardize_ids` function we are creating so that is what we will call this .R file.
+
+```{r, create-fxn-file, eval=FALSE}
+
+usethis::use_r("standardize_ids")
+
+```
+
+Here is the basic cleaning function we've created that we will add to the "standardize_ids.R" file.
+
+```{r, the-fxn, eval=FALSE}
+
+standardize_ids <- function(df, var) {
+  
+  df |>
+    dplyr::mutate(
+      std_id = stringr::str_replace_all(
+        {{ var }},
+        "[^\\p{d}]",
+        ""
+      ),
+      std_id = dplyr::if_else(
+        nchar(.data$std_id) < 9,
+        stringr::str_pad(.data$std_id, width = 9, pad = "0", side = "left"),
+        .data$std_id
+      )
+    )
+}
+
+```
+
+This function:
+
+1.  Uses a dataframe and variable within the dataframe as input.
+
+2.  Uses `dplyr::mutate()` to create a new variable, `std_id`, based on the input variable.
+
+3.  Uses `stringr::str_replace_all()` within the mutate to remove all non-numerics from the `std_id` variable.
+
+4.  Uses `dplyr::if_else()` to perform a logical comparison to check if the number of characters of any values within the `std_id` variable is less than 9.
+
+    -   If less than 9, it uses `stringr::str_pad()` to pad the left-hand side of the value with '0's until the value is 9-characters in length.
+    -   Otherwise, it will keep the value in `std_id` the same.
+
+Now we will save the .R file.
+
+## Step 3: Add Basic Dependencies and Documentation
+
+Dependencies are the non-base R packages and tools that are used in functions and packages. These have to be explicitly declared when creating an R package.
+
+We will use 2 functions to add our packages dependencies, `usethis::use_package()` and `usethis::use_import_from()`.
+
+-   `usethis::use_package()` adds an entire package as a dependency. A package that contains many dependencies can be slower and take up more disk space on install so it is something to be mindful of.
+
+-   `usethis::use_import_from()` adds a single function or tool from a package as a dependency. This is useful when you are using just a single function from a very large package.
+
+First, we will run the code below in the console of our package R session to add the `{dplyr}` and `{stringr}` packages as dependencies to `{DemoPack}`.
+
+```{r, add-pkg-dependencies, eval=FALSE}
+
+usethis::use_package("dplyr")
+usethis::use_package("stringr")
+
+```
+
+We have 1 more dependency to add, the `.data` pronoun tool from `{rlang}`. Since this is the only thing we are using from the package, we will use `usethis::use_import_from()` to declare it. We will run the following in the console.
+
+```{r, add-rlang-fxn-dependency, eval=FALSE}
+
+usethis::use_import_from("rlang", ".data")
+
+```
+
+When we run this, we will be automatically prompted if we want to create package-level documentation for our package. Package-level documentation is the documentation that displays in the 'Help' pane of RStudio wnen you type something like `?dplyr` into the console. We will confirm that we want to create the package-level documentation.
+
+
+Next, we are going to use `devtools::document()` to create the skeleton Markdown-styled documentation at the package and function-level. Function-level documentation is the kind that displays in the 'Help' pane if we were to type `?mutate` into the console. Now we are going to populate the function-level documentation using `{roxygen2}` tools that are imported when we install `{devtools}`.
+
+1.  First, we need to place our cursor anywhere within our `standardize_ids` function definition with the `standardize_ids.R` file.
+
+2.  Go to the `code` menu of the RStudio IDE and select `Insert Roxygen Skeleton`. This will automatically add the Roxygen-styled documentation skeleton to our .R file.
+
+
+Here we will define each input parameter, define what the function returns, and give examples of our functions use. For times sake, we will just copy and paste an example I already wrote up below into the Roxygen skeleton and then save the .R file.
+
+```{r Roxygen-skeleton, eval = FALSE}
+
+#' Standardizes IDs to match main data repository format
+#'
+#' @param df dataframe containing ID variable
+#' @param var name of the ID variable
+#'
+#' @returns A dataframe with a new variable column "std_id" that contains the standardized IDs
+#' @export
+#'
+#' @examples
+#' sample_data <- as.data.frame(list(
+#'   id = c("123"," 0 123","00-123","0123","000456789","``3456","3456"),
+#'   name = c(
+#'   "ABC Incorporated","AlphaBravoCharlie Inc.","abc inc","AlfaBravoCharlie Incorp",
+#'   "DEF Company","ghi services","ghi sercives")
+#'   ), stringsAsFactors = FALSE)
+#'
+#' standardize_ids(sample_data, id)
+#'
+
+```
+
+Next, lets run `devtools::document()` again in the console. This will update our Markdown documentation files with the new Roxygen-styled documentation.
+
+```{r update-documentation, eval = FALSE}
+
+devtools::document()
+
+```
+
+## Step 4: Simulate package install and library load
+
+Now we can simulate package installation and loading using `devtools::load_all()`. After running that, we will create a sample dataset and test our `DemoPack::standardize_ids()` function. We will run all of the following in the console:
+
+```{r, simulate-pkg-install-load, eval=FALSE}
+
+devtools::load_all()
+
+sample_data <- as.data.frame(
+  list(
+    id = c("123"," 0 123","00-123","0123","000456789","``3456","3456"),
+    name = c("ABC Incorporated","AlphaBravoCharlie Inc.","abc inc","AlfaBravoCharlie Incorp",
+    "DEF Company","ghi services","ghi sercives")
+    ), stringsAsFactors = FALSE)
+
+sample_data |> standardize_ids(id)
+
+```
+
+## Step 5: Build and Check the Package
+
+Our last step! We will now run the function `devtools::check()` in the console. This builds our package and runs a series of checks on it to find major issues in our code such as errors in our function, missing dependency declarations, etc. and also provides warnings and notes about potential issues.
+
+```{r, build-check-pkg, eval=FALSE}
+
+devtools::check()
+
+```
+
+We get a note that our function will not work in R versions \< 4.1.0 because it uses the base R pipe (introduced in R v4.1.0) and that we should consider declaring the minimum R version required in our `DESCRIPTION` file. For times sake we won't adjust that for now because the package will still work without that declaration.
+
+## Testing Out the Package!
+
+Now that we have our package, lets switch back over to our initial R session (not the one we were developing the package in) to test it out!
+
+To install the package, we will use `devtools::install()`. If we'd used Git and GitHub for version control of our package (which we didn't cover for times sake), we'd be pulling it from my GitHub repo for our demo package via `devtools::install_github()`.
+
+```{r, install-package, eval=FALSE}
+
+devtools::install("~/Documents/GitHub/DemoPack")
+
+```
+
+Now we can load the package and use the function!
+
+```{r, load-pkg-use, eval=FALSE}
+
+library(DemoPack)
+
+sample_data <- as.data.frame(list(
+   id = c("123"," 0 123","00-123","0123","000456789","``3456","3456"),
+   name = c(
+   "ABC Incorporated","AlphaBravoCharlie Inc.","abc inc","AlfaBravoCharlie Incorp",
+   "DEF Company","ghi services","ghi sercives")
+   ), stringsAsFactors = FALSE)
+
+clean_data <- standardize_ids(sample_data, id)
+
+
+```
+
